@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeFlix Transfer</title>
+<style>
+  :root {
+    --bg: #0b0e17; --panel: #121726; --panel2: #171d2f; --line: #242c42;
+    --text: #e8ebf3; --muted: #8b93a8; --accent: #f5a623; --accent-ink: #1a1200;
+    --ok: #3ccf8e; --warn: #f5a623; --bad: #ff6b6b; --info: #6ea8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel2);
+           border-radius: 8px; padding: 7px 14px; }
+  button:hover { border-color: #3a4562; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.primary:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: transparent; }
+  button.small { padding: 3px 10px; font-size: 12px; }
+  input[type=text], select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 10px; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 24px; border-bottom: 1px solid var(--line);
+           background: var(--panel); flex-wrap: wrap; }
+  .logo { font-size: 20px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .logo span { color: var(--text); font-weight: 400; }
+  .stat { display: flex; flex-direction: column; gap: 2px; min-width: 120px; }
+  .stat .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .stat .value { font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--bad); }
+  .meter { width: 180px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .meter > div { height: 100%; background: var(--accent); }
+  header .spacer { flex: 1; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; padding: 20px 24px;
+         height: calc(100% - 70px); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; height: auto; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column;
+          min-height: 0; }
+  .card h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .card-head { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .card-body { overflow: auto; flex: 1; min-height: 160px; }
+  .card-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; }
+  .muted { color: var(--muted); }
+
+  .row { display: grid; grid-template-columns: 22px 22px minmax(0, 1fr) 90px 120px; gap: 10px; align-items: center;
+         padding: 8px 16px; border-bottom: 1px solid #1a2032; }
+  .row:hover { background: #151b2b; }
+  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .size { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row.child { padding-left: 52px; font-size: 13px; }
+  .twisty { background: none; border: none; padding: 0; width: 22px; color: var(--muted); }
+  .badge { justify-self: start; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+  .b-on_nano { color: var(--ok); border-color: #1f6b4c; }
+  .b-missing { color: var(--muted); border-color: var(--line); }
+  .b-partial, .b-some { color: var(--warn); border-color: #6b4f1f; }
+  .b-conflict, .b-unreadable { color: var(--bad); border-color: #6b2a2a; }
+  .b-queued, .b-sending { color: var(--info); border-color: #2a4470; }
+
+  .drop { margin: 14px 16px 0; border: 2px dashed #34405e; border-radius: 12px; padding: 22px 12px; text-align: center;
+          color: var(--muted); transition: .15s; }
+  .drop.over { border-color: var(--accent); color: var(--text); background: #1b1a14; }
+  .drop strong { color: var(--text); display: block; margin-bottom: 4px; }
+  .job { padding: 10px 16px; border-bottom: 1px solid #1a2032; }
+  .job .top { display: flex; gap: 8px; align-items: baseline; }
+  .job .jname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 4px; display: flex; gap: 10px; }
+  .job .err { color: var(--bad); font-size: 12px; margin-top: 4px; }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; background: var(--info); transition: width .4s; }
+  .job.done .bar > div, .job.skipped .bar > div { background: var(--ok); }
+  .job.failed .bar > div { background: var(--bad); }
+  .s-done { color: var(--ok); } .s-failed { color: var(--bad); } .s-canceled, .s-skipped { color: var(--muted); }
+  .empty { padding: 28px 16px; color: var(--muted); text-align: center; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #2a1616; color: #ffd6d6;
+           border: 1px solid #6b2a2a; padding: 10px 16px; border-radius: 10px; display: none; max-width: 80%; }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; width: 560px;
+           padding: 0; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .dlg-head { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .dlg-path { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .dirlist { max-height: 360px; overflow: auto; }
+  .dirlist div { padding: 8px 16px; cursor: pointer; border-bottom: 1px solid #1a2032; }
+  .dirlist div:hover { background: #1a2134; }
+  .dlg-foot { padding: 12px 16px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); }
+  details.help { color: var(--muted); font-size: 13px; padding: 10px 16px; border-top: 1px solid var(--line); }
+  details.help summary { cursor: pointer; color: var(--text); }
+  .form { padding: 12px 16px; display: grid; gap: 10px; }
+  .form label { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 10px; font-size: 14px; }
+  .form input { width: 100%; box-sizing: border-box; }
+  code { font-family: Consolas, monospace; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">HomeFlix <span>Transfer</span></div>
+  <div class="stat"><span class="label">Server</span><span class="value" id="nano"><span class="dot"></span>Checking…</span></div>
+  <div class="stat"><span class="label">Media drive</span><span class="value" id="drive">–</span><div class="meter"><div id="driveBar" style="width:0"></div></div></div>
+  <div class="stat"><span class="label">Library</span><span class="value" id="lib">–</span></div>
+  <div class="spacer"></div>
+  <button id="rescan" title="Ask the HomeFlix server to look for new files">Rescan library</button>
+  <button class="ghost" id="setup" title="Server address, user, SSH key and folders">Connection…</button>
+  <button class="ghost" id="quit" title="Stop this tool">Quit</button>
+</header>
+
+<main>
+  <section class="card">
+    <div class="card-head">
+      <h2>On this PC</h2>
+      <select id="source" title="Folder on this PC"></select>
+      <button id="pick">Choose folder…</button>
+      <button class="ghost" id="reload" title="Look again">↻</button>
+      <span style="flex:1"></span>
+      <input type="text" id="filter" placeholder="Filter…" style="width:160px">
+      <label class="muted"><input type="checkbox" id="hideOn"> Hide what's on the server</label>
+    </div>
+    <div class="card-body" id="list"><div class="empty">Loading…</div></div>
+    <div class="card-foot">
+      <label><input type="checkbox" id="selAll"> All not on the server</label>
+      <span class="muted" id="selInfo">Nothing selected</span>
+      <span style="flex:1"></span>
+      <button class="primary" id="send" disabled>Send to server</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Transfers</h2>
+      <span class="muted" id="qinfo"></span>
+      <span style="flex:1"></span>
+      <button class="small" id="cancelAll">Cancel all</button>
+      <button class="small ghost" id="clear">Clear finished</button>
+    </div>
+    <div class="drop" id="drop"><strong>Drop movies or episodes here</strong>
+      From anywhere on this PC. Episodes (names with S01E02) go into <code>series/&lt;Show&gt;</code>, movies into the main folder.</div>
+    <div class="card-body" id="jobs"><div class="empty">No transfers yet.</div></div>
+    <details class="help">
+      <summary>Also: the server as a network folder (Samba)</summary>
+      <p>If you ran <code>setup-samba.sh</code> on the server, type <code id="smbPath">\\server\Media</code>
+      in File Explorer's address bar and sign in as <code id="smbUser">your server user</code> with your Samba password.
+      Copy files there like to any folder, then press <b>Rescan library</b>. If the server's IP changes, this box shows the new address.</p>
+    </details>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-head"><b>Choose a folder with movies or series</b><div class="dlg-path" id="dlgPath"></div></div>
+  <div class="dirlist" id="dirs"></div>
+  <div class="dlg-foot"><button class="ghost" id="dlgCancel">Cancel</button><button class="primary" id="dlgOk">Use this folder</button></div>
+</dialog>
+<dialog id="setDlg">
+  <div class="dlg-head"><b>Connection settings</b>
+    <div class="muted" style="font-size:13px;margin-top:4px">The Linux computer running HomeFlix (Jetson Nano, Raspberry Pi…). Copies go over SSH with a key, see the README.</div></div>
+  <div class="form">
+    <label>Server<input id="sHost" placeholder="homeflix.local or 192.168.1.50"></label>
+    <label>User<input id="sUser" placeholder="the Linux user on the server, e.g. pi"></label>
+    <label>SSH key<input id="sKey" placeholder="C:/Users/you/.ssh/homeflix"></label>
+    <label>Media drive<input id="sMount" placeholder="/mnt/media"></label>
+    <label>Library folder<input id="sRoot" placeholder="/mnt/media/Media"></label>
+    <label>HomeFlix port<input id="sPort" placeholder="8765"></label>
+    <label>Samba share<input id="sShare" placeholder="Media"></label>
+    <div class="muted" id="sErr" style="color:#ff8a8a;min-height:1.2em"></div>
+  </div>
+  <div class="dlg-foot"><button class="ghost" id="setCancel">Cancel</button><button class="primary" id="setOk">Save and connect</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = s => document.querySelector(s);
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, { ...opts, headers: { "X-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
+const gb = n => n >= 1e9 ? (n / 1024 ** 3).toFixed(1) + " GB" : (n / 1024 ** 2).toFixed(0) + " MB";
+const dur = s => !isFinite(s) || s <= 0 ? "" : s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 6000); }
+
+const LABEL = { on_nano: "On server", missing: "Not on server", partial: "Partly copied", conflict: "Different file", unreadable: "Unreadable", queued: "Queued", sending: "Sending", some: "" };
+let state = { root: null, entries: [], open: new Set(), sel: new Set(), speed: 10 * 1024 ** 2, config: null };
+
+// ---------- status bar
+async function refreshStatus() {
+  try {
+    const s = await api("/api/status");
+    state.config = s.config;
+    if (!s.configured) {
+      $("#nano").innerHTML = `<span class="dot off"></span>Not set up · press Connection…`;
+      if (!state.askedSetup) { state.askedSetup = true; openSetup(); }
+      fillSources();
+      return;
+    }
+    $("#smbPath").textContent = `\\\\${s.ip}\\${s.config.share || "Media"}`;
+    $("#smbUser").textContent = s.config.user;
+    $("#nano").innerHTML = s.online
+      ? `<span class="dot on"></span>Online · ${esc(s.ip)}`
+      : `<span class="dot off"></span>Offline${s.error ? " · " + esc(s.error) : ""}`;
+    if (s.drive && s.drive.mounted) {
+      $("#drive").textContent = `${gb(s.drive.free)} free of ${gb(s.drive.size)}`;
+      $("#driveBar").style.width = (100 * (1 - s.drive.free / s.drive.size)).toFixed(1) + "%";
+    } else $("#drive").textContent = s.online ? "Not mounted!" : "–";
+    if (s.server) {
+      const i = s.server.items || {};
+      const scanning = s.scan && s.scan.state === "running" ? " · scanning…" : "";
+      $("#lib").textContent = `${i.movie || 0} movies · ${i.show || 0} shows · ${i.episode || 0} episodes${scanning}`;
+    } else $("#lib").textContent = s.online ? "HomeFlix server not running" : "–";
+    fillSources();
+  } catch (e) { $("#nano").innerHTML = `<span class="dot off"></span>${esc(e.message)}`; }
+}
+
+function fillSources() {
+  const sel = $("#source"), srcs = state.config.sources;
+  if (sel.dataset.v === srcs.join("|")) return;
+  sel.dataset.v = srcs.join("|");
+  sel.innerHTML = srcs.map(s => `<option>${esc(s)}</option>`).join("");
+  if (!state.root) { state.root = srcs[0]; loadLocal(); }
+  sel.value = state.root;
+}
+
+// ---------- local list
+async function loadLocal() {
+  $("#list").innerHTML = `<div class="empty">Comparing ${esc(state.root)} with the server…</div>`;
+  try {
+    const r = await api("/api/local?root=" + encodeURIComponent(state.root));
+    state.entries = r.entries;
+    state.sel.clear();
+    renderList();
+  } catch (e) { $("#list").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+function groupStatus(files) {
+  const st = new Set(files.map(f => f.status));
+  if (st.size === 1) return [...st][0];
+  if ([...st].some(s => s === "queued" || s === "sending")) return "sending";
+  const on = files.filter(f => f.status === "on_nano").length;
+  return on ? "some:" + on + "/" + files.length : "missing";
+}
+function badge(status) {
+  if (status.startsWith("some:")) return `<span class="badge b-some">${status.slice(5)} on server</span>`;
+  return `<span class="badge b-${status}">${LABEL[status] || status}</span>`;
+}
+const sendable = f => f.status === "missing" || f.status === "partial";
+
+function renderList() {
+  const flt = $("#filter").value.toLowerCase(), hide = $("#hideOn").checked;
+  const rows = [];
+  for (const e of state.entries) {
+    let files = e.files.filter(f => !flt || f.rel.toLowerCase().includes(flt));
+    if (hide) files = files.filter(f => f.status !== "on_nano");
+    if (!files.length) continue;
+    const st = groupStatus(e.files);
+    const selN = files.filter(f => state.sel.has(f.rel)).length;
+    const can = files.some(sendable);
+    const chk = `<input type="checkbox" data-group="${esc(e.name)}" ${selN && selN === files.filter(sendable).length ? "checked" : ""} ${can ? "" : "disabled"}>`;
+    if (e.kind === "file") {
+      const err = e.files[0].error;
+      rows.push(`<div class="row"><span></span>${chk}<span class="name" title="${esc(err ? e.name + " — " + err : e.name)}">${esc(e.name)}</span><span class="size">${err ? "–" : gb(e.size)}</span>${badge(st)}</div>`);
+      continue;
+    }
+    const open = state.open.has(e.name) || !!flt;
+    rows.push(`<div class="row"><button class="twisty" data-tw="${esc(e.name)}">${open ? "▾" : "▸"}</button>${chk}
+      <span class="name" title="${esc(e.name)}">📁 ${esc(e.name)} <span class="muted">· ${e.files.length} file${e.files.length > 1 ? "s" : ""}</span></span>
+      <span class="size">${gb(e.size)}</span>${badge(st)}</div>`);
+    if (open) for (const f of files) {
+      rows.push(`<div class="row child"><span></span><input type="checkbox" data-rel="${esc(f.rel)}" ${state.sel.has(f.rel) ? "checked" : ""} ${sendable(f) ? "" : "disabled"}>
+        <span class="name" title="${esc(f.error ? f.rel + " — " + f.error : f.rel)}">${esc(f.name)}</span><span class="size">${f.error ? "–" : gb(f.size)}</span>${badge(f.status)}</div>`);
+    }
+  }
+  $("#list").innerHTML = rows.join("") || `<div class="empty">${state.entries.length ? "Everything here is already on the server." : "No movies or episodes in this folder."}</div>`;
+  updateSel();
+}
+
+function allFiles() { return state.entries.flatMap(e => e.files); }
+function updateSel() {
+  const files = allFiles().filter(f => state.sel.has(f.rel));
+  const bytes = files.reduce((a, f) => a + f.size, 0);
+  $("#selInfo").textContent = files.length
+    ? `${files.length} file${files.length > 1 ? "s" : ""} · ${gb(bytes)} · about ${dur(bytes / state.speed)} at ${(state.speed / 1024 ** 2).toFixed(0)} MB/s`
+    : "Nothing selected";
+  $("#send").disabled = !files.length;
+  const cand = allFiles().filter(sendable);
+  $("#selAll").checked = cand.length > 0 && cand.every(f => state.sel.has(f.rel));
+}
+
+$("#list").addEventListener("click", ev => {
+  const t = ev.target;
+  if (t.dataset.tw) { state.open.has(t.dataset.tw) ? state.open.delete(t.dataset.tw) : state.open.add(t.dataset.tw); renderList(); }
+});
+$("#list").addEventListener("change", ev => {
+  const t = ev.target;
+  if (t.dataset.rel) t.checked ? state.sel.add(t.dataset.rel) : state.sel.delete(t.dataset.rel);
+  if (t.dataset.group) {
+    const e = state.entries.find(e => e.name === t.dataset.group);
+    for (const f of e.files.filter(sendable)) t.checked ? state.sel.add(f.rel) : state.sel.delete(f.rel);
+  }
+  renderList();
+});
+$("#selAll").addEventListener("change", ev => {
+  for (const f of allFiles().filter(sendable)) ev.target.checked ? state.sel.add(f.rel) : state.sel.delete(f.rel);
+  renderList();
+});
+$("#filter").addEventListener("input", renderList);
+$("#hideOn").addEventListener("change", renderList);
+$("#reload").addEventListener("click", async () => { await post("/api/refresh").catch(() => {}); loadLocal(); refreshStatus(); });
+$("#source").addEventListener("change", ev => { state.root = ev.target.value; loadLocal(); });
+
+$("#send").addEventListener("click", async () => {
+  try {
+    const files = [...state.sel];
+    await post("/api/send", { root: state.root, files });
+    for (const f of allFiles()) if (state.sel.has(f.rel)) f.status = "queued";
+    state.sel.clear(); renderList(); pollJobs();
+  } catch (e) { toast(e.message); }
+});
+
+// ---------- folder picker
+async function browse(path) {
+  try {
+    const r = await api("/api/dirs?path=" + encodeURIComponent(path));
+    $("#dlgPath").textContent = r.path || "This PC";
+    $("#dlg").dataset.path = r.path;
+    const up = r.parent !== null ? `<div data-p="${esc(r.parent)}">⬆ Up</div>` : "";
+    $("#dirs").innerHTML = up + r.dirs.map(d => `<div data-p="${esc(d)}">📁 ${esc(d.replace(/\/$/, "").split("/").pop() || d)}</div>`).join("");
+    $("#dlgOk").disabled = !r.path;
+  } catch (e) { toast(e.message); }
+}
+$("#pick").addEventListener("click", () => { $("#dlg").showModal(); browse(state.root || ""); });
+$("#dirs").addEventListener("click", ev => { if (ev.target.dataset.p !== undefined) browse(ev.target.dataset.p); });
+$("#dlgCancel").addEventListener("click", () => $("#dlg").close());
+$("#dlgOk").addEventListener("click", async () => {
+  try {
+    const r = await post("/api/sources", { root: $("#dlg").dataset.path });
+    state.config.sources = r.sources; state.root = r.sources[0];
+    $("#dlg").close(); fillSources(); loadLocal();
+  } catch (e) { toast(e.message); }
+});
+
+// ---------- transfers
+let pollTimer = null, lastActive = false;
+async function pollJobs() {
+  clearTimeout(pollTimer);
+  let active = false;
+  try {
+    const jobs = await api("/api/jobs");
+    active = jobs.some(j => j.state === "queued" || j.state === "sending");
+    const sending = jobs.find(j => j.state === "sending" && j.speed > 0);
+    if (sending) state.speed = sending.speed;
+    renderJobs(jobs);
+    if (lastActive && !active) { loadLocal(); setTimeout(refreshStatus, 2500); }
+    lastActive = active;
+  } catch (e) { /* tool stopped */ }
+  pollTimer = setTimeout(pollJobs, active || uploading ? 1000 : 4000);
+}
+
+function renderJobs(jobs) {
+  const left = jobs.filter(j => j.state === "queued" || j.state === "sending");
+  const leftBytes = left.reduce((a, j) => a + j.size - j.done, 0);
+  $("#qinfo").textContent = left.length ? `${left.length} left · ${gb(leftBytes)} · ~${dur(leftBytes / state.speed)}` : "";
+  if (!jobs.length) { $("#jobs").innerHTML = `<div class="empty">No transfers yet.</div>`; return; }
+  const word = { queued: "Waiting", sending: "Sending", done: "Done", skipped: "Already on server", failed: "Failed", canceled: "Canceled" };
+  $("#jobs").innerHTML = jobs.slice().reverse().map(j => {
+    const pct = j.size ? (100 * j.done / j.size) : 0;
+    const meta = j.state === "sending"
+      ? `<span>${gb(j.done)} / ${gb(j.size)}</span><span>${(j.speed / 1024 ** 2).toFixed(1)} MB/s</span><span>${dur((j.size - j.done) / (j.speed || state.speed))} left</span>`
+      : `<span>${gb(j.size)}</span><span class="s-${j.state}">${word[j.state]}</span>${j.state === "done" && j.finished && j.started ? `<span>in ${dur(j.finished - j.started)}</span>` : ""}`;
+    const cancel = (j.state === "queued" || j.state === "sending") ? `<button class="small ghost" data-cancel="${j.id}">✕</button>` : "";
+    return `<div class="job ${j.state}"><div class="top"><span class="jname" title="${esc(j.rel)}">${esc(j.name)}</span>${cancel}</div>
+      <div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div><div class="meta">${meta}</div>
+      ${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}</div>`;
+  }).join("");
+}
+$("#jobs").addEventListener("click", ev => { const id = ev.target.dataset.cancel; if (id) post("/api/cancel", { id: +id }).then(pollJobs); });
+$("#cancelAll").addEventListener("click", () => { uploadQueue.length = 0; if (currentXhr) currentXhr.abort(); post("/api/cancel", {}).then(pollJobs); });
+$("#clear").addEventListener("click", () => post("/api/clear").then(pollJobs));
+$("#rescan").addEventListener("click", async () => { try { await post("/api/rescan"); $("#lib").textContent += " · scanning…"; setTimeout(refreshStatus, 3000); } catch (e) { toast(e.message); } });
+$("#quit").addEventListener("click", async () => {
+  if (!confirm("Stop HomeFlix Transfer? Copies in progress are canceled (they resume next time).")) return;
+  await post("/api/quit").catch(() => {});
+  document.body.innerHTML = `<div class="empty" style="padding-top:20vh">HomeFlix Transfer stopped. You can close this tab.</div>`;
+});
+
+// ---------- connection settings
+function openSetup() {
+  const c = state.config || {};
+  $("#sHost").value = c.host || ""; $("#sUser").value = c.user || ""; $("#sKey").value = c.key || "";
+  $("#sMount").value = c.mount || "/mnt/media"; $("#sRoot").value = c.remote_root || "/mnt/media/Media";
+  $("#sPort").value = c.server_port || 8765; $("#sShare").value = c.share || "Media";
+  $("#sErr").textContent = "";
+  $("#setDlg").showModal();
+}
+$("#setup").onclick = openSetup;
+$("#setCancel").onclick = () => $("#setDlg").close();
+$("#setOk").onclick = async () => {
+  try {
+    await post("/api/settings", { host: $("#sHost").value, user: $("#sUser").value, key: $("#sKey").value,
+      mount: $("#sMount").value, remote_root: $("#sRoot").value, server_port: $("#sPort").value, share: $("#sShare").value });
+    $("#setDlg").close();
+    await refreshStatus();
+    if (state.root) loadLocal();
+  } catch (e) { $("#sErr").textContent = e.message; }
+};
+
+// ---------- drag and drop (browser streams the file to the tool, which streams it to the server)
+const uploadQueue = []; let uploading = false, currentXhr = null;
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(t => document.addEventListener(t, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => document.addEventListener(t, ev => { ev.preventDefault(); if (t === "drop" || ev.target === document.documentElement) drop.classList.remove("over"); }));
+document.addEventListener("drop", ev => {
+  const files = [...ev.dataTransfer.files].filter(f => f.size > 0 && /\.(mkv|mp4|m4v|avi|mov|ts|m2ts|webm|wmv|mpe?g|srt|ass|ssa|vtt|sub|idx|sup)$/i.test(f.name));
+  const skipped = ev.dataTransfer.files.length - files.length;
+  if (skipped) toast(`${skipped} item(s) skipped: drop video or subtitle files (for whole folders, use "Choose folder…").`);
+  uploadQueue.push(...files); if (!uploading) nextUpload();
+});
+function nextUpload() {
+  const f = uploadQueue.shift();
+  if (!f) { uploading = false; return; }
+  uploading = true; pollJobs();
+  const xhr = new XMLHttpRequest(); currentXhr = xhr;
+  xhr.open("PUT", `/api/upload?name=${encodeURIComponent(f.name)}&mtime=${f.lastModified}`);
+  xhr.setRequestHeader("X-Token", TOKEN);
+  xhr.onloadend = () => {
+    currentXhr = null;
+    if (xhr.status !== 200 && xhr.status !== 0) { try { toast(f.name + ": " + (JSON.parse(xhr.responseText).error || "failed")); } catch { } }
+    nextUpload();
+  };
+  xhr.send(f);
+}
+
+refreshStatus(); pollJobs();
+setInterval(refreshStatus, 15000);
+</script>
+</body>
+</html>

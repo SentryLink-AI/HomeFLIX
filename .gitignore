@@ -1,0 +1,55 @@
+# --- Secrets (never commit) ---
+tmdb api key
+tmdb*key*
+tmdb-credentials*
+*.key
+secrets/
+.env
+.env.*
+config.local.yaml
+server/config.yaml
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- Server runtime data ---
+server/data/
+*.sqlite
+*.sqlite3
+*.db
+cache/
+transcode-tmp/
+logs/
+*.log
+
+# --- Android / Gradle ---
+tv-app/.gradle/
+tv-app/build/
+tv-app/**/build/
+tv-app/local.properties
+tv-app/.idea/
+tv-app/captures/
+tv-app/.externalNativeBuild/
+tv-app/.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# --- Release ---
+dist/
+tools/release-blocklist.txt

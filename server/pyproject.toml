@@ -1,0 +1,24 @@
+[project]
+name = "homeflix"
+version = "0.2.0"
+description = "Private LAN media server for the HomeFlix Android TV app"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.168",
+    "uvicorn[standard]>=0.58",
+    "guessit>=4.5",
+    "httpx>=0.29",
+    "pillow>=13.0",
+    "pyyaml>=6.0",
+    "zeroconf>=0.154",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2"]
+
+[tool.setuptools]
+packages = ["homeflix", "homeflix.routers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

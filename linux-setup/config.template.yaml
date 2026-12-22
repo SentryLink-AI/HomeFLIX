@@ -1,0 +1,34 @@
+# HomeFlix server configuration (written by linux-setup/install.sh).
+# Edit, then: sudo systemctl restart homeflix
+
+host: 0.0.0.0
+port: @PORT@
+server_name: "@NAME@"
+mdns: true          # the TV app finds the server by itself (_homeflix._tcp)
+
+# Folders HomeFlix reads. It never changes, moves or deletes anything in them.
+# type: auto decides per file (names with S01E02 are episodes, everything else is a movie).
+# You can also add folders from the TV app (Settings → Media folders).
+media_roots:
+  - path: "@LIBRARY_DIR@"
+    type: auto
+
+# Database, poster cache, subtitle cache. Keep it on the media drive, not the SD card.
+data_dir: "@DATA_DIR@"
+temp_dir: null
+max_transcodes: 1
+
+ffmpeg: ffmpeg
+ffprobe: ffprobe
+
+tmdb:
+  enabled: true
+  language: en-US
+  # "api access token: <token>" and/or "api key: <key>" lines; chmod 600.
+  # Or set it from the TV app (Settings → TMDB credentials).
+  credentials_file: "@CREDS@"
+
+scan:
+  on_startup: true
+  interval_minutes: 360
+  probe_workers: @WORKERS@

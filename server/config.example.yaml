@@ -1,0 +1,37 @@
+# HomeFlix server configuration. Copy to config.yaml and edit.
+# Relative paths are resolved against this file's folder.
+
+host: 0.0.0.0          # listen on the LAN (Windows Firewall / ufw must allow the LAN only)
+port: 8765
+server_name: HomeFlix  # shown in the TV app's server picker (mDNS)
+mdns: true             # advertise as _homeflix._tcp
+
+# Media folders (read-only for HomeFlix). type: movies | shows | auto
+#   auto decides per file from its name (S01E02 -> episode, otherwise movie).
+media_roots:
+  - path: /media/Movies
+    type: movies
+  - path: /media/Shows
+    type: shows
+
+# Database, image cache, subtitle cache. On the Nano put this on the HDD, not the SD card.
+data_dir: data
+# Transcode segments (Phase 4). HDD or tmpfs, never the SD card. Default: <data_dir>/transcode-tmp
+temp_dir: null
+max_transcodes: 1
+
+# ffmpeg/ffprobe: names on PATH or absolute paths
+ffmpeg: ffmpeg
+ffprobe: ffprobe
+
+tmdb:
+  enabled: true
+  language: en-US
+  # File with "api access token: <token>" and/or "api key: <key>" lines (gitignored). Create it or set the key from the TV app.
+  # Env vars HOMEFLIX_TMDB_TOKEN / HOMEFLIX_TMDB_KEY take precedence.
+  credentials_file: tmdb-credentials.txt
+
+scan:
+  on_startup: true
+  interval_minutes: 360   # 0 = only on demand (POST /api/scan)
+  probe_workers: 2        # parallel ffprobe processes (keep low on a USB HDD)

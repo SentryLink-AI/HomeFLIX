@@ -1,0 +1,32 @@
+[Unit]
+Description=HomeFlix media server
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=@MOUNT@
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@APP@/server
+ExecStart=@APP@/server/.venv/bin/python -m homeflix --config @APP@/server/config.yaml
+Restart=on-failure
+RestartSec=5
+# Logs go to journald, not to files on the SD card.
+StandardOutput=journal
+StandardError=journal
+
+# Sandbox: the media library is read-only for this process (enforced by the kernel),
+# whatever the drive's own permissions allow. Only the data folder and the TMDB
+# credentials folder are writable.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths="@LIBRARY_DIR@"
+ReadWritePaths="@DATA_DIR@" @APP@/secrets
+MemoryMax=@MEMMAX@
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

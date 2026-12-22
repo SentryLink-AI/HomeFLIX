@@ -1,0 +1,46 @@
+# HomeFlix Samba config: one share, home network only, password required.
+# Installed by linux-setup/setup-samba.sh (the original is kept as smb.conf.before-homeflix).
+
+[global]
+   workgroup = WORKGROUP
+   server string = HomeFlix
+   server role = standalone server
+   # Only the home network (and this machine) may connect.
+   hosts allow = @SUBNET@ 127.0.0.1 fe80::/10 ::1
+   hosts deny = ALL
+   # Authenticated users only; no guest access anywhere.
+   map to guest = never
+   restrict anonymous = 2
+   usershare allow guests = no
+   server min protocol = SMB2_10
+   # Port 445 only, no NetBIOS.
+   disable netbios = yes
+   smb ports = 445
+   load printers = no
+   printing = bsd
+   printcap name = /dev/null
+   disable spoolss = yes
+   log file = /var/log/samba/log.%m
+   max log size = 200
+   logging = file
+   # Gentle on slow filesystems (NTFS/exFAT via FUSE on Linux): one request at a time per client
+   # instead of many parallel ones, so copying over the network can't starve the TV's playback.
+   # Never put inotify watches on the media folder. On kernels with Android's FUSE patches (Jetson
+   # JetPack 4.x) a watch on an NTFS/exFAT (FUSE) mount deadlocks the driver, and the drive freezes.
+   # Explorer still shows new files after F5.
+   kernel change notify = no
+   aio read size = 0
+   aio write size = 0
+   use sendfile = no
+   strict allocate = no
+
+[Media]
+   comment = HomeFlix movies and series
+   path = @LIBRARY_DIR@
+   valid users = @USER@
+   read only = no
+   guest ok = no
+   browseable = yes
+   force user = @USER@
+   veto files = /._*/.DS_Store/Thumbs.db/desktop.ini/
+   delete veto files = yes
