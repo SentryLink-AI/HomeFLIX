@@ -16,8 +16,8 @@ android {
         applicationId = "app.homeflix.tv"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = 2
+        versionName = "0.2.1"
     }
 
     // Release signing: put storeFile/storePassword/keyAlias/keyPassword in tv-app/keystore.properties

@@ -173,15 +173,19 @@ fun PlayerScreen(
             }
             .focusRequester(rootFocus)
             .onKeyEvent { ev ->
-                // Only reached when nothing in the overlay has focus (overlay hidden).
+                // Reached when the focused element didn't use the key: the overlay is hidden, or the
+                // progress bar has focus (it only handles left/right). Buttons consume OK themselves.
                 if (ev.type != KeyEventType.KeyDown || ui.phase != PlayerPhase.Playing) return@onKeyEvent false
-                if (overlay || menu != Menu.NONE) return@onKeyEvent false
+                if (menu != Menu.NONE) return@onKeyEvent false
                 when (ev.key) {
-                    Key.DirectionLeft -> { vm.seekBy(-10_000); seekHint = "−10 s" to System.nanoTime(); true }
-                    Key.DirectionRight -> { vm.seekBy(10_000); seekHint = "+10 s" to System.nanoTime(); true }
+                    // OK always toggles play/pause, also while the controls are showing.
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { vm.togglePlay(); overlay = true; true }
-                    Key.DirectionUp, Key.DirectionDown, Key.Menu, Key.Info -> { overlay = true; true }
-                    else -> false
+                    else -> if (overlay) false else when (ev.key) {
+                        Key.DirectionLeft -> { vm.seekBy(-10_000); seekHint = "−10 s" to System.nanoTime(); true }
+                        Key.DirectionRight -> { vm.seekBy(10_000); seekHint = "+10 s" to System.nanoTime(); true }
+                        Key.DirectionUp, Key.DirectionDown, Key.Menu, Key.Info -> { overlay = true; true }
+                        else -> false
+                    }
                 }
             }
             .focusable(),
