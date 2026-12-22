@@ -2,6 +2,14 @@
 
 Your own Netflix-style app for the movies and series you already have, on your home network.
 
+![HomeFlix home screen on a Google TV stick](docs/screenshots/home.jpg)
+
+| Movie details | |
+|---|---|
+| ![Details page with resume, rating, cast and file info](docs/screenshots/details.jpg) | Pick a title to see its description, rating, cast and the file's video and audio format. Resume where you stopped, or start over. |
+
+*Screenshots from a real setup: a Jetson Nano serving an onn. Google TV stick. Posters and descriptions come from TMDB.*
+
 - **A media server** (Python) runs on a Windows PC, a Jetson Nano, a Raspberry Pi or any Linux computer.
   It scans your folders, fetches posters and descriptions from TMDB, and streams the files.
 - **An Android TV app** (Kotlin, Compose for TV, Media3) runs on a Google TV / Android TV stick.
@@ -27,23 +35,59 @@ to the internet.
 
 ## Quick start
 
-1. **Download** the release zip (`HomeFlix-<version>.zip`) and extract it.
-2. **Install the server**: pick one guide.
-   - Windows PC: [docs/install-windows.md](docs/install-windows.md)
-   - Jetson Nano: [docs/install-jetson-nano.md](docs/install-jetson-nano.md)
-   - Raspberry Pi: [docs/install-raspberry-pi.md](docs/install-raspberry-pi.md)
-   - Other Debian/Ubuntu computer: same as the Raspberry Pi guide (`linux-setup/install.sh`).
-3. **Add your media** and name it so HomeFlix can recognize it: [docs/adding-media.md](docs/adding-media.md)
-4. **Install the TV app** on your stick (sideloading, about 10 minutes the first time):
-   [docs/install-tv-app.md](docs/install-tv-app.md)
-5. Open **HomeFlix** on the TV. It finds the server by itself. If not, enter the address in **Settings**.
+### 1. Install the server (one line)
+
+**Windows 10/11:** open **PowerShell** (not as administrator) and paste:
+
+```powershell
+irm https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.ps1 | iex
+```
+
+**Jetson Nano, Raspberry Pi, Debian or Ubuntu:** plug in your media drive, then in a terminal (or over SSH):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | bash
+```
+
+The installer asks only a few questions: your media folder (Windows) or drive (Linux), and your TMDB token
+(press Enter to skip it). It installs everything it needs, including Python and ffmpeg, and starts HomeFlix every
+time the computer starts. Run the same line again later to update. Your settings and watch progress are kept.
+
+Prefer not to pipe a script from the internet? Download `HomeFlix.zip` from
+[Releases](https://github.com/jukomol/HomeFLIX/releases/latest), extract it, and double-click
+`install-windows.cmd` (Windows) or run `bash linux-setup/install.sh` (Linux). Step-by-step guides:
+[Windows](docs/install-windows.md) · [Jetson Nano](docs/install-jetson-nano.md) ·
+[Raspberry Pi / Debian / Ubuntu](docs/install-raspberry-pi.md).
+
+### 2. Install the TV app
+
+On the TV: install **Downloader** from the Play Store, allow it to install apps
+(Settings → Apps → Security & restrictions → Unknown sources), and open this address in it:
+
+```
+https://github.com/jukomol/HomeFLIX/releases/latest/download/HomeFlix.apk
+```
+
+Press **Install**, then open **HomeFlix**. It finds the server by itself. Details, and installing with `adb`:
+[docs/install-tv-app.md](docs/install-tv-app.md).
+
+### 3. Add your movies and series
+
+Copy them into your media folder. Names like `Movie Name (2010).mkv` and `Show Name/Season 1/Show Name S01E01.mkv`
+work best: [docs/adding-media.md](docs/adding-media.md). New files show up after the next scan
+(**Settings → Rescan library** on the TV).
 
 Problems? See [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## What's in the release
 
+Each [release](https://github.com/jukomol/HomeFLIX/releases/latest) has `HomeFlix.zip` (everything below),
+`HomeFlix.apk` (the TV app), the two one-line installers and `SHA256SUMS.txt`.
+
 ```
 HomeFlix-<version>/
+  install.ps1, install.sh  the one-line installers (also work from this folder)
+  install-windows.cmd      double-click to install on Windows
   HomeFlix-<version>.apk   the TV app, ready to install
   server/                  the media server (Python, FastAPI)
   windows-server/          Windows installer and start/stop scripts
@@ -103,7 +147,8 @@ HomeFlix-<version>/
   ```
 - API reference: [docs/api.md](docs/api.md). Swagger UI: `http://SERVER:8765/docs`.
 - Build the TV app yourself: [docs/building-the-tv-app.md](docs/building-the-tv-app.md).
-- Make a release zip: `python tools/make-release.py` (see the script header).
+- Make a release: `python tools/make-release.py --apk path\to\app-release.apk` (see the script header). It
+  writes `dist/HomeFlix-<version>.zip` and, in `dist/github-release/`, the files to attach to a GitHub Release.
 - Optional: tidy up an onn stick (remove bloat, a cleaner home screen, ad-blocking DNS):
   [docs/onn-cleanup.md](docs/onn-cleanup.md).
 

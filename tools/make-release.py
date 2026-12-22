@@ -1,10 +1,11 @@
 """Build the public release: dist/HomeFlix-<version>/ and dist/HomeFlix-<version>.zip.
 
-    python tools/make-release.py [--apk PATH] [--allow-debug-apk]
+    python tools/make-release.py [--apk PATH] [--allow-debug-apk] [--worktree] [--blocklist FILE]
 
 What it does:
   1. Exports the last *commit* with `git archive` (uncommitted changes and git history are not included),
-     minus the paths in EXCLUDE.
+     minus the paths in EXCLUDE. With --worktree it takes the files as they are on disk instead (tracked and
+     new files, minus everything .gitignore excludes).
   2. Adds the TV app as HomeFlix-<version>.apk (default: tv-app/app/build/outputs/apk/release/app-release.apk).
      Refuses an APK signed with the Android debug key unless --allow-debug-apk.
   3. Scans every text file for secrets and personal data, and fails if anything matches:
@@ -14,10 +15,14 @@ What it does:
      - files that must never ship (keystores, config.yaml, credential files).
      Matches are reported by file and pattern number only, never by value.
   4. Zips the folder.
+  5. Puts the files for a GitHub Release in dist/github-release/, under names that never change, so
+     https://github.com/<owner>/<repo>/releases/latest/download/<name> always points at the newest one:
+     HomeFlix.zip, HomeFlix.apk, install.ps1, install.sh and SHA256SUMS.txt.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import re
 import shutil
@@ -64,6 +69,24 @@ def blocklist() -> list[str]:
     if not BLOCKLIST.is_file():
         return []
     return [l.strip() for l in BLOCKLIST.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+
+
+def export_worktree(dest: Path) -> list[str]:
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                         capture_output=True, check=True).stdout.decode("utf-8")
+    names = []
+    for name in sorted(set(filter(None, out.split("\0")))):
+        src = ROOT / name
+        if not src.is_file() or any(name == e or name.startswith(e) for e in EXCLUDE):
+            continue
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        data = src.read_bytes()
+        if name.endswith(".sh") or name.startswith("linux-setup/"):
+            data = data.replace(b"\r\n", b"\n")   # what .gitattributes does on checkout
+        target.write_bytes(data)
+        names.append(name)
+    return names
 
 
 def export(dest: Path) -> list[str]:
@@ -123,11 +146,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--apk", type=Path, default=ROOT / "tv-app/app/build/outputs/apk/release/app-release.apk")
     ap.add_argument("--allow-debug-apk", action="store_true")
+    ap.add_argument("--worktree", action="store_true", help="release the files on disk, not the last commit")
+    ap.add_argument("--blocklist", type=Path, help="personal strings to check for (default tools/release-blocklist.txt)")
     a = ap.parse_args()
+    global BLOCKLIST
+    if a.blocklist:
+        BLOCKLIST = a.blocklist
 
     dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
                            capture_output=True, text=True).stdout.strip()
-    if dirty:
+    if dirty and not a.worktree:
         print("Note: uncommitted changes are NOT included (the release is built from the last commit).")
     ver = version()
     name = f"HomeFlix-{ver}"
@@ -135,7 +163,7 @@ def main() -> None:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    names = export(dest)
+    names = export_worktree(dest) if a.worktree else export(dest)
 
     if not a.apk.is_file():
         sys.exit(f"APK not found: {a.apk}\nBuild it first: cd tv-app; .\\gradlew.bat assembleRelease")
@@ -170,6 +198,21 @@ def main() -> None:
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, f.read_bytes())
     print(f"OK: {zpath}  ({zpath.stat().st_size / 1024**2:.1f} MB, {len(names)} files, no secrets or blocklisted strings found)")
+
+    gh = DIST / "github-release"
+    if gh.exists():
+        shutil.rmtree(gh)
+    gh.mkdir()
+    shutil.copy2(zpath, gh / "HomeFlix.zip")
+    shutil.copy2(dest / f"{name}.apk", gh / "HomeFlix.apk")
+    for script in ("install.ps1", "install.sh"):
+        if (dest / script).is_file():
+            shutil.copy2(dest / script, gh / script)
+    sums = "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in sorted(gh.iterdir()))
+    (gh / "SHA256SUMS.txt").write_text(sums, encoding="utf-8", newline="\n")
+    print(f"GitHub Release files: {gh}")
+    for f in sorted(gh.iterdir()):
+        print(f"  {f.name:16} {f.stat().st_size / 1024**2:6.1f} MB")
 
 
 if __name__ == "__main__":
