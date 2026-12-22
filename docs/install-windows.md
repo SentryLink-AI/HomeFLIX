@@ -8,7 +8,7 @@ The PC has to be on (and not asleep) while you watch.
 2. Paste this line and press Enter:
 
    ```powershell
-   irm https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.ps1 | iex
+   irm https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.ps1 | iex
    ```
 
 3. Answer the questions:
@@ -24,7 +24,7 @@ installs HomeFlix into `%LOCALAPPDATA%\HomeFlix`, starts it, and starts it again
 At the end it prints something like `HomeFlix is running: http://192.168.1.20:8765`.
 
 Prefer not to run a script from the internet? Download `HomeFlix.zip` from the
-[Releases page](https://github.com/jukomol/HomeFLIX/releases/latest), extract it somewhere permanent (for example
+[Releases page](https://github.com/SentryLink-AI/HomeFLIX/releases/latest), extract it somewhere permanent (for example
 `C:\HomeFlix`) and double-click **`install-windows.cmd`**. It does the same, from the files you downloaded.
 
 **Updating:** run the same line again (or double-click `install-windows.cmd` in the new release). Your settings,

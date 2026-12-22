@@ -1,7 +1,7 @@
 # HomeFlix installer for Windows 10/11.
 #
 # One line, in PowerShell (not as administrator):
-#     irm https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.ps1 | iex
+#     irm https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.ps1 | iex
 #
 # Or, from an extracted release zip: double-click install-windows.cmd.
 #
@@ -23,7 +23,7 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with the progress bar on
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $repo = 'jukomol/HomeFLIX'
+    $repo = 'SentryLink-AI/HomeFLIX'
 
     function Say($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Yellow }
     function Ok($t)  { Write-Host "   [ok] $t" -ForegroundColor Green }

@@ -30,7 +30,7 @@ during setup). Type your password when asked: it's typed into the terminal, not 
 In the SSH session on the Nano:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | bash
 ```
 
 It downloads the latest release to `~/homeflix/installer` and runs the installer. You answer three things:
@@ -40,7 +40,7 @@ skip). That's it.
 <details>
 <summary>Prefer not to pipe a script from the internet? Install from the release zip instead.</summary>
 
-Download `HomeFlix.zip` from the [Releases page](https://github.com/jukomol/HomeFLIX/releases/latest), then from
+Download `HomeFlix.zip` from the [Releases page](https://github.com/SentryLink-AI/HomeFLIX/releases/latest), then from
 your PC:
 
 ```powershell
@@ -93,7 +93,7 @@ When it finishes it prints `HomeFlix is running: http://NANO-IP:8765`.
 
 Drive already full of movies? If it has no `Media` folder, HomeFlix simply reads the whole drive. To use one
 folder instead (say `/mnt/media/Movies`), add it in the TV app (**Settings → Media folders**), or install with
-`curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | LIBRARY_DIR=/mnt/media/Movies bash`.
+`curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | LIBRARY_DIR=/mnt/media/Movies bash`.
 
 ## 4. Optional: a network folder (Samba)
 
@@ -168,7 +168,7 @@ Startup* if you use NTFS. Otherwise Linux may refuse to mount it ("unclean file 
 Run the same command again:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | bash
 ```
 
 It keeps your config, database and token, and asks nothing about the drive if `/mnt/media` is already mounted.

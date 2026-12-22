@@ -40,13 +40,13 @@ to the internet.
 **Windows 10/11:** open **PowerShell** (not as administrator) and paste:
 
 ```powershell
-irm https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.ps1 | iex
 ```
 
 **Jetson Nano, Raspberry Pi, Debian or Ubuntu:** plug in your media drive, then in a terminal (or over SSH):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | bash
 ```
 
 The installer asks only a few questions: your media folder (Windows) or drive (Linux), and your TMDB token
@@ -54,7 +54,7 @@ The installer asks only a few questions: your media folder (Windows) or drive (L
 time the computer starts. Run the same line again later to update. Your settings and watch progress are kept.
 
 Prefer not to pipe a script from the internet? Download `HomeFlix.zip` from
-[Releases](https://github.com/jukomol/HomeFLIX/releases/latest), extract it, and double-click
+[Releases](https://github.com/SentryLink-AI/HomeFLIX/releases/latest), extract it, and double-click
 `install-windows.cmd` (Windows) or run `bash linux-setup/install.sh` (Linux). Step-by-step guides:
 [Windows](docs/install-windows.md) · [Jetson Nano](docs/install-jetson-nano.md) ·
 [Raspberry Pi / Debian / Ubuntu](docs/install-raspberry-pi.md).
@@ -62,11 +62,13 @@ Prefer not to pipe a script from the internet? Download `HomeFlix.zip` from
 ### 2. Install the TV app
 
 On the TV: install **Downloader** from the Play Store, allow it to install apps
-(Settings → Apps → Security & restrictions → Unknown sources), and open this address in it:
+(Settings → Apps → Security & restrictions → Unknown sources), open Downloader and type the code:
 
 ```
-https://github.com/jukomol/HomeFLIX/releases/latest/download/HomeFlix.apk
+9743278
 ```
+
+(Or the full address: `https://github.com/SentryLink-AI/HomeFLIX/releases/latest/download/HomeFlix.apk`)
 
 Press **Install**, then open **HomeFlix**. It finds the server by itself. Details, and installing with `adb`:
 [docs/install-tv-app.md](docs/install-tv-app.md).
@@ -81,7 +83,7 @@ Problems? See [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## What's in the release
 
-Each [release](https://github.com/jukomol/HomeFLIX/releases/latest) has `HomeFlix.zip` (everything below),
+Each [release](https://github.com/SentryLink-AI/HomeFLIX/releases/latest) has `HomeFlix.zip` (everything below),
 `HomeFlix.apk` (the TV app), the two one-line installers and `SHA256SUMS.txt`.
 
 ```

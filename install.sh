@@ -2,7 +2,7 @@
 # HomeFlix installer for Linux: Jetson Nano, Raspberry Pi, Debian and Ubuntu.
 #
 # One line, as your normal user (not root):
-#     curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | bash
+#     curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | bash
 #
 # It downloads the latest HomeFlix release to ~/homeflix/installer and runs linux-setup/install.sh,
 # which installs ffmpeg, mounts your media drive (it asks first, and never formats anything),
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 main() {
-  local repo="jukomol/HomeFLIX"
+  local repo="SentryLink-AI/HomeFLIX"
   local dest="$HOME/homeflix/installer"
   local tmp
   [ "$(id -u)" -ne 0 ] || { echo "Run this as your normal user (it uses sudo when needed), not as root or with sudo." >&2; exit 1; }

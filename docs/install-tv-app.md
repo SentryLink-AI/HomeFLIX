@@ -4,11 +4,11 @@ HomeFlix isn't in the Play Store, so you install the APK yourself ("sideloading"
 sticks; Chromecast with Google TV, other Google TV devices and Android TV boxes work the same way (menu names may
 differ slightly).
 
-The app is `HomeFlix.apk` on the [Releases page](https://github.com/jukomol/HomeFLIX/releases/latest). This link
+The app is `HomeFlix.apk` on the [Releases page](https://github.com/SentryLink-AI/HomeFLIX/releases/latest). This link
 always gets the newest version:
 
 ```
-https://github.com/jukomol/HomeFLIX/releases/latest/download/HomeFlix.apk
+https://github.com/SentryLink-AI/HomeFLIX/releases/latest/download/HomeFlix.apk
 ```
 
 (It's also in the release zip, as `HomeFlix-<version>.apk`.)
@@ -24,8 +24,9 @@ PC (handy if you'll update often).
 2. **Allow it to install apps:** Settings → Apps → Security & restrictions → **Unknown sources** → turn on
    **Downloader**. (On some devices: Settings → Privacy → Security & restrictions.)
 3. **Get the APK to the TV**, one of:
-   - **Straight from GitHub (easiest).** In Downloader, type this address in the box and press **Go**:
-     `https://github.com/jukomol/HomeFLIX/releases/latest/download/HomeFlix.apk`
+   - **With the Downloader code (easiest).** In Downloader, type **`9743278`** in the box and press **Go**.
+   - **Straight from GitHub.** In Downloader, type this address in the box and press **Go**:
+     `https://github.com/SentryLink-AI/HomeFLIX/releases/latest/download/HomeFlix.apk`
      Typing with the remote is slow: the **Google TV app on your phone** has a keyboard for the TV (tap the
      remote icon, then the keyboard icon), so you can paste the address there.
    - **From your PC on the same network.** In the release folder on the PC, run `python -m http.server 8000` and type

@@ -38,7 +38,7 @@ sudo apt update && sudo apt full-upgrade -y && sudo reboot
 In the SSH session on the Pi:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | bash
 ```
 
 It downloads the latest release to `~/homeflix/installer` and runs the installer. You answer three things:
@@ -48,7 +48,7 @@ skip).
 <details>
 <summary>Prefer not to pipe a script from the internet? Install from the release zip instead.</summary>
 
-Download `HomeFlix.zip` from the [Releases page](https://github.com/jukomol/HomeFLIX/releases/latest), copy it
+Download `HomeFlix.zip` from the [Releases page](https://github.com/SentryLink-AI/HomeFLIX/releases/latest), copy it
 to the Pi (`scp HomeFlix.zip YOURUSER@homeflix.local:~/`), then on the Pi:
 
 ```bash
@@ -80,7 +80,7 @@ It ends with `HomeFlix is running: http://PI-IP:8765`.
 | Config | `~/homeflix/server/config.yaml` |
 | TMDB token | `~/homeflix/secrets/tmdb-credentials.txt` |
 
-Options go before `bash`: `curl -fsSL https://raw.githubusercontent.com/jukomol/HomeFLIX/main/install.sh | LIBRARY_DIR=/mnt/media/Movies bash` uses one folder on
+Options go before `bash`: `curl -fsSL https://raw.githubusercontent.com/SentryLink-AI/HomeFLIX/main/install.sh | LIBRARY_DIR=/mnt/media/Movies bash` uses one folder on
 the drive. `SKIP_MOUNT=1 LIBRARY_DIR=/home/you/media` uses a folder on the SD card (testing only).
 
 **Updating:** run the same one-line command again. Your config, library and watch progress are kept.
