@@ -16,8 +16,8 @@ android {
         applicationId = "app.homeflix.tv"
         minSdk = 28
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.1"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // Release signing: put storeFile/storePassword/keyAlias/keyPassword in tv-app/keystore.properties
@@ -83,6 +83,8 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    testImplementation(libs.junit)
 }
 
 kotlin {

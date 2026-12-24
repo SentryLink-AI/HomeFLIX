@@ -23,6 +23,8 @@ import app.homeflix.tv.data.PlaybackDecision
 import app.homeflix.tv.data.PlaybackRequest
 import app.homeflix.tv.data.ProgressReport
 import app.homeflix.tv.data.SubtitleSize
+import app.homeflix.tv.data.SubtitleTrack
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +42,8 @@ sealed interface PlayerPhase {
     /** Server said this file can't be played as-is yet (e.g. needs transcoding). */
     data class Unavailable(val reason: String) : PlayerPhase
     data class Failed(val error: Throwable) : PlayerPhase
-    /** Episode ended: counting down to the next one. */
-    data class NextUp(val nextId: Int, val secondsLeft: Int) : PlayerPhase
+    /** Episode ended with a next one: [autoplay] starts it now, otherwise the screen offers it. */
+    data class NextUp(val nextId: Int, val autoplay: Boolean) : PlayerPhase
     data object Finished : PlayerPhase
 }
 
@@ -55,6 +57,9 @@ data class PlayerUi(
     val durationS: Double = 0.0,
     /** Transient message, e.g. "Subtitles need transcoding, not available yet". */
     val toast: String? = null,
+    /** Neighbouring episodes (null for movies, or at the start/end of a show). */
+    val previousEpisodeId: Int? = null,
+    val nextEpisodeId: Int? = null,
 )
 
 /**
@@ -75,6 +80,9 @@ class PlayerViewModel(
     private val _ui = MutableStateFlow(PlayerUi())
     val ui = _ui.asStateFlow()
     val subtitleSize = container.settings.subtitleSize.stateIn(viewModelScope, SharingStarted.Eagerly, SubtitleSize.MEDIUM)
+    val autoplayNext = container.settings.autoplayNext.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    /** Cancel was pressed on the "Next episode" buttons: don't start the next one by itself. */
+    private var autoplayCancelled = false
 
     val player: ExoPlayer = ExoPlayer.Builder(app)
         .setLoadControl(
@@ -91,7 +99,6 @@ class PlayerViewModel(
 
     private var tracksApplied = false
     private var progressJob: Job? = null
-    private var countdownJob: Job? = null
     private var lastReportedS = -1.0
 
     private val listener = object : Player.Listener {
@@ -129,9 +136,11 @@ class PlayerViewModel(
         viewModelScope.launch {
             try {
                 val details = repo.item(itemId)
-                _ui.update { it.copy(details = details) }
+                _ui.update { it.copy(details = details, nextEpisodeId = details.nextEpisodeId) }
+                launch { findNeighbours(details) }
                 val req = PlaybackRequest(profile = container.clientProfile, startPositionS = requestedStartS)
-                val decision = if (requestedFileId != null) repo.playFile(requestedFileId, req) else repo.playItem(itemId, req)
+                var decision = if (requestedFileId != null) repo.playFile(requestedFileId, req) else repo.playItem(itemId, req)
+                if (decision.available && decision.subtitle.delivery == "none") decision = withAutoSubtitle(details, decision, req)
                 if (!decision.available || decision.url == null) {
                     _ui.update { it.copy(phase = PlayerPhase.Unavailable(decision.reason), decision = decision) }
                     return@launch
@@ -140,6 +149,42 @@ class PlayerViewModel(
             } catch (e: Exception) {
                 _ui.update { it.copy(phase = PlayerPhase.Failed(e)) }
             }
+        }
+    }
+
+    /**
+     * Subtitles on by default: asks the server again with the best text track for this file.
+     * Keeps the plain decision if no track fits or the subtitle would force a transcode.
+     */
+    private suspend fun withAutoSubtitle(details: ItemDetails, decision: PlaybackDecision, req: PlaybackRequest): PlaybackDecision {
+        if (!container.settings.autoSubtitles.first()) return decision
+        val fileId = decision.fileId ?: return decision
+        val version = details.versions.firstOrNull { it.fileId == fileId } ?: return decision
+        val pick = pickSubtitle(version.subtitles, container.settings.subtitleLanguage.first()) ?: return decision
+        return try {
+            val withSub = repo.playFile(fileId, req.copy(subtitleId = pick.id, audioOrder = decision.audio.order))
+            val ok = withSub.available && withSub.url != null && (withSub.mode != "transcode" || decision.mode == "transcode")
+            if (ok) withSub else decision
+        } catch (e: Exception) {
+            decision
+        }
+    }
+
+    /** Previous episode from the season list (or the end of the season before); next from the server. */
+    private suspend fun findNeighbours(d: ItemDetails) {
+        val showId = d.showId ?: d.show?.id ?: return
+        val season = d.season ?: return
+        if (d.kind != "episode") return
+        quietly {
+            val eps = repo.season(showId, season).episodes.sortedBy { it.episode ?: 0 }
+            val i = eps.indexOfFirst { it.id == d.id }
+            var prev = if (i > 0) eps[i - 1].id else null
+            val next = d.nextEpisodeId ?: eps.getOrNull(i + 1)?.takeIf { i >= 0 }?.id
+            if (prev == null && i == 0) {
+                val earlier = repo.item(showId).seasons.map { it.season }.filter { it in 1 until season }.maxOrNull()
+                if (earlier != null) prev = repo.season(showId, earlier).episodes.maxByOrNull { it.episode ?: 0 }?.id
+            }
+            _ui.update { it.copy(previousEpisodeId = prev, nextEpisodeId = next) }
         }
     }
 
@@ -236,6 +281,13 @@ class PlayerViewModel(
         }
     }
 
+    /** Remembers the language of a subtitle picked by hand, so later titles start with it. */
+    fun rememberSubtitle(subtitleId: Int?) {
+        val sub = currentVersion()?.subtitles?.firstOrNull { it.id == subtitleId } ?: return
+        val lang = languageName(sub.language) ?: return
+        viewModelScope.launch { container.settings.setSubtitleLanguage(lang) }
+    }
+
     fun setSubtitleSize(size: SubtitleSize) {
         viewModelScope.launch { container.settings.setSubtitleSize(size) }
     }
@@ -285,23 +337,23 @@ class PlayerViewModel(
 
     private fun onEnded() {
         reportProgress(ended = true)
-        val next = _ui.value.details?.nextEpisodeId
+        val next = _ui.value.nextEpisodeId
         if (next == null) {
             _ui.update { it.copy(phase = PlayerPhase.Finished) }
             return
         }
-        countdownJob?.cancel()
-        countdownJob = viewModelScope.launch {
-            for (s in 10 downTo 0) {
-                _ui.update { it.copy(phase = PlayerPhase.NextUp(next, s)) }
-                if (s > 0) delay(1000)
-            }
+        if (autoplayCancelled) {
+            _ui.update { it.copy(phase = PlayerPhase.Finished) }
+            return
         }
+        // The countdown ran on the "Next episode" button during the last seconds.
+        _ui.update { it.copy(phase = PlayerPhase.NextUp(next, autoplay = autoplayNext.value)) }
     }
 
-    fun cancelNextUp() {
-        countdownJob?.cancel()
-        _ui.update { it.copy(phase = PlayerPhase.Finished) }
+    /** Cancel on the "Next episode" buttons. After the end, leaves the player. */
+    fun cancelAutoplay() {
+        autoplayCancelled = true
+        if (_ui.value.phase is PlayerPhase.NextUp) _ui.update { it.copy(phase = PlayerPhase.Finished) }
     }
 
     override fun onCleared() {
@@ -309,6 +361,23 @@ class PlayerViewModel(
         player.removeListener(listener)
         player.release()
     }
+}
+
+/**
+ * The subtitle to turn on by itself: text tracks only (picture subtitles need a transcode).
+ * Order: the language picked last time, the file's default track, an external .srt next to the
+ * file, English, then any full (non-forced) track.
+ */
+internal fun pickSubtitle(subs: List<SubtitleTrack>, preferredLanguage: String?): SubtitleTrack? {
+    val text = subs.filter { !it.isImage }
+    val full = text.filter { !it.forced }.ifEmpty { text }
+    fun lang(s: SubtitleTrack) = languageName(s.language)
+    return full.firstOrNull { preferredLanguage != null && lang(it) == preferredLanguage && it.isDefault }
+        ?: full.firstOrNull { preferredLanguage != null && lang(it) == preferredLanguage }
+        ?: full.firstOrNull { it.isDefault }
+        ?: full.firstOrNull { it.source == "sidecar" }
+        ?: full.firstOrNull { lang(it) == "English" }
+        ?: full.firstOrNull()
 }
 
 /** Wraps a player error with a plain-language message. */

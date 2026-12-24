@@ -1,6 +1,7 @@
 package app.homeflix.tv.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -23,13 +24,27 @@ enum class SubtitleSize(val label: String, val fraction: Float) {
     }
 }
 
-/** Persistent app settings: the server address and subtitle size. */
+/** Persistent app settings: the server address and playback preferences. */
 class SettingsStore(private val context: Context) {
     private val serverKey = stringPreferencesKey("server_url")
     private val subtitleKey = floatPreferencesKey("subtitle_fraction")
+    private val autoplayKey = booleanPreferencesKey("autoplay_next")
+    private val autoSubsKey = booleanPreferencesKey("auto_subtitles")
+    private val subLangKey = stringPreferencesKey("subtitle_language")
 
     val serverUrl: Flow<String?> = context.dataStore.data.map { it[serverKey] }
     val subtitleSize: Flow<SubtitleSize> = context.dataStore.data.map { SubtitleSize.fromFraction(it[subtitleKey]) }
+
+    /** Play the next episode automatically when one ends. */
+    val autoplayNext: Flow<Boolean> = context.dataStore.data.map { it[autoplayKey] ?: true }
+    /** Turn on a subtitle track by itself when playback starts. */
+    val autoSubtitles: Flow<Boolean> = context.dataStore.data.map { it[autoSubsKey] ?: true }
+    /** Language (English display name, e.g. "Spanish") of the subtitle last picked by hand. */
+    val subtitleLanguage: Flow<String?> = context.dataStore.data.map { it[subLangKey] }
+
+    suspend fun setAutoplayNext(on: Boolean) { context.dataStore.edit { it[autoplayKey] = on } }
+    suspend fun setAutoSubtitles(on: Boolean) { context.dataStore.edit { it[autoSubsKey] = on } }
+    suspend fun setSubtitleLanguage(lang: String) { context.dataStore.edit { it[subLangKey] = lang } }
 
     suspend fun currentServerUrl(): String? = serverUrl.first()
 

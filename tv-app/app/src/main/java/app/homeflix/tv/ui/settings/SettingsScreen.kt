@@ -177,6 +177,10 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun setSubtitleSize(size: SubtitleSize) = viewModelScope.launch { c.settings.setSubtitleSize(size) }
+    val autoplayNext = c.settings.autoplayNext.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val autoSubtitles = c.settings.autoSubtitles.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    fun setAutoplayNext(on: Boolean) = viewModelScope.launch { c.settings.setAutoplayNext(on) }
+    fun setAutoSubtitles(on: Boolean) = viewModelScope.launch { c.settings.setAutoSubtitles(on) }
 }
 
 @Composable
@@ -187,6 +191,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     val status by vm.status.collectAsStateWithLifecycle()
     val about by vm.about.collectAsStateWithLifecycle()
     val size by vm.subtitleSize.collectAsStateWithLifecycle()
+    val autoplay by vm.autoplayNext.collectAsStateWithLifecycle()
+    val autoSubs by vm.autoSubtitles.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val folderStatus by vm.folderStatus.collectAsStateWithLifecycle()
     val tmdb by vm.tmdb.collectAsStateWithLifecycle()
@@ -298,6 +304,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        item { OnOffRow("Autoplay next episode", autoplay, vm::setAutoplayNext) }
+        item { OnOffRow("Subtitles on automatically", autoSubs, vm::setAutoSubtitles) }
 
         // ---------------------------------------------------------------- about
         item { Section("About") }
@@ -356,4 +364,13 @@ private fun SecretRow(label: String, state: TextFieldState) {
 @Composable
 private fun Section(title: String) {
     Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+}
+
+@Composable
+private fun OnOffRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.width(260.dp))
+        FilterChip(selected = on, onClick = { onChange(true) }) { Text("On") }
+        FilterChip(selected = !on, onClick = { onChange(false) }) { Text("Off") }
+    }
 }

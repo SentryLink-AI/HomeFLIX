@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,10 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -57,6 +62,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Button
+import androidx.tv.material3.Icon
+import androidx.tv.material3.IconButton
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
@@ -75,6 +82,12 @@ import java.util.Locale
 private enum class Menu { NONE, AUDIO, SUBTITLES, SIZE }
 
 private const val OVERLAY_TIMEOUT_MS = 5_000L
+
+/** "Next episode" button appears this many seconds before an episode ends (end credits). */
+private const val CREDITS_S = 40.0
+
+/** With autoplay on, the button counts down over the episode's last seconds. */
+private const val COUNTDOWN_S = 10.0
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -102,9 +115,21 @@ fun PlayerScreen(
     val menuButtons = remember { Menu.entries.associateWith { FocusRequester() } }
     val rootFocus = remember { FocusRequester() }
     val barFocus = remember { FocusRequester() }
+    val creditsFocus = remember { FocusRequester() }
+    val autoplay by vm.autoplayNext.collectAsStateWithLifecycle()
+    var creditsDismissed by remember { mutableStateOf(false) }
+    val remaining = ui.durationS - ui.positionS
+    val ended = ui.phase is PlayerPhase.NextUp
+    // "Next episode" + "Cancel" near the end of an episode, and after it when autoplay is off.
+    val showCredits = ui.nextEpisodeId != null && !creditsDismissed && menu == Menu.NONE && (
+        ended || (ui.phase == PlayerPhase.Playing && !overlay && ui.durationS > 60 && remaining in 0.0..CREDITS_S)
+    )
+    val countdown = if (autoplay && !ended && remaining <= COUNTDOWN_S) kotlin.math.ceil(remaining).toInt().coerceAtLeast(0) else null
 
     fun poke() { lastInput = System.currentTimeMillis() }
     fun exit() { vm.reportProgress(); onExit() }
+    fun playEpisode(id: Int?) { if (id != null) { vm.reportProgress(); onPlayNext(id) } }
+    fun cancelNext() { creditsDismissed = true; vm.cancelAutoplay() }
 
     // Pause and save progress when the app goes to the background (Home button, screensaver).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.player.pause(); vm.reportProgress() }
@@ -113,7 +138,7 @@ fun PlayerScreen(
         when {
             menu != Menu.NONE -> { menu = Menu.NONE; poke() }
             overlay -> overlay = false
-            ui.phase is PlayerPhase.NextUp -> vm.cancelNextUp()
+            showCredits -> cancelNext()
             else -> exit()
         }
     }
@@ -136,6 +161,10 @@ fun PlayerScreen(
         }
         if (!overlay && menu == Menu.NONE) quietly { rootFocus.requestFocus() }
     }
+    LaunchedEffect(showCredits) {
+        if (showCredits) { delay(50); quietly { creditsFocus.requestFocus() } }
+        else if (!overlay && menu == Menu.NONE) quietly { rootFocus.requestFocus() }
+    }
     LaunchedEffect(seekHint) {
         if (seekHint != null) {
             delay(1500)
@@ -145,7 +174,7 @@ fun PlayerScreen(
     LaunchedEffect(ui.toast) { if (ui.toast != null) { delay(4000); vm.showToast(null) } }
     LaunchedEffect(ui.phase) {
         when (val p = ui.phase) {
-            is PlayerPhase.NextUp -> if (p.secondsLeft == 0) onPlayNext(p.nextId)
+            is PlayerPhase.NextUp -> if (p.autoplay) onPlayNext(p.nextId)
             PlayerPhase.Finished -> exit()
             else -> {}
         }
@@ -168,6 +197,8 @@ fun PlayerScreen(
                     Key.MediaPause -> { vm.player.pause(); overlay = true; true }
                     Key.MediaFastForward -> { vm.seekBy(10_000); seekHint = "+10 s" to System.nanoTime(); true }
                     Key.MediaRewind -> { vm.seekBy(-10_000); seekHint = "−10 s" to System.nanoTime(); true }
+                    Key.MediaNext -> { playEpisode(ui.nextEpisodeId); true }
+                    Key.MediaPrevious -> { playEpisode(ui.previousEpisodeId); true }
                     else -> false
                 }
             }
@@ -180,9 +211,14 @@ fun PlayerScreen(
                 when (ev.key) {
                     // OK always toggles play/pause, also while the controls are showing.
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { vm.togglePlay(); overlay = true; true }
+                    // Left/Right move between "Next episode" and "Cancel" instead of seeking.
+                    Key.DirectionLeft, Key.DirectionRight -> if (overlay || showCredits) false else {
+                        val back = ev.key == Key.DirectionLeft
+                        vm.seekBy(if (back) -10_000 else 10_000)
+                        seekHint = (if (back) "−10 s" else "+10 s") to System.nanoTime()
+                        true
+                    }
                     else -> if (overlay) false else when (ev.key) {
-                        Key.DirectionLeft -> { vm.seekBy(-10_000); seekHint = "−10 s" to System.nanoTime(); true }
-                        Key.DirectionRight -> { vm.seekBy(10_000); seekHint = "+10 s" to System.nanoTime(); true }
                         Key.DirectionUp, Key.DirectionDown, Key.Menu, Key.Info -> { overlay = true; true }
                         else -> false
                     }
@@ -224,12 +260,6 @@ fun PlayerScreen(
             is PlayerPhase.Failed -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.85f))) {
                 ErrorPane(p.error, onRetry = { vm.start() }, onSettings = onSettings, onBack = { exit() })
             }
-            is PlayerPhase.NextUp -> NextUpCard(
-                title = ui.details?.let { "Next episode" } ?: "Next",
-                seconds = p.secondsLeft,
-                onPlayNow = { onPlayNext(p.nextId) },
-                onCancel = { vm.cancelNextUp() },
-            )
             else -> if (ui.buffering && ui.phase == PlayerPhase.Playing) CenterText("Loading…")
         }
 
@@ -250,6 +280,9 @@ fun PlayerScreen(
                 onSeek = { delta -> vm.seekBy(delta); poke() },
                 onTogglePlay = { vm.togglePlay(); poke() },
                 onMenu = { menu = it; lastMenu = it; poke() },
+                onPrevious = ui.previousEpisodeId?.let { id -> { playEpisode(id) } },
+                onNext = ui.nextEpisodeId?.let { id -> { playEpisode(id) } },
+                onFocusMoved = { poke() },
                 menuButtons = menuButtons,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -265,10 +298,24 @@ fun PlayerScreen(
                 currentSub = ui.decision?.subtitle?.id,
                 currentSize = subSize,
                 onAudio = { vm.changeTracks(it, ui.decision?.subtitle?.id); menu = Menu.NONE },
-                onSub = { vm.changeTracks(null, it); menu = Menu.NONE },
+                onSub = { vm.changeTracks(null, it); vm.rememberSubtitle(it); menu = Menu.NONE },
                 onSize = { vm.setSubtitleSize(it); menu = Menu.NONE },
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
+        }
+
+        if (showCredits) {
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(48.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(onClick = { playEpisode(ui.nextEpisodeId) }, modifier = Modifier.focusRequester(creditsFocus)) {
+                    Icon(PlayerIcons.Next, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (countdown != null) "Next episode · $countdown" else "Next episode")
+                }
+                OutlinedButton(onClick = { cancelNext() }) { Text("Cancel") }
+            }
         }
 
         ui.toast?.let {
@@ -320,10 +367,20 @@ private fun ControlsOverlay(
     onSeek: (Long) -> Unit,
     onTogglePlay: () -> Unit,
     onMenu: (Menu) -> Unit,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    onFocusMoved: () -> Unit,
     menuButtons: Map<Menu, FocusRequester>,
     modifier: Modifier = Modifier,
 ) {
     val d = ui.details
+    val isEpisode = d?.kind == "episode"
+    val playFocus = remember { FocusRequester() }
+    // Icon-only buttons: the focused one's name is shown under the row.
+    var label by remember { mutableStateOf<String?>(null) }
+    val onFocus = { name: String, focused: Boolean ->
+        if (focused) { label = name; onFocusMoved() } else if (label == name) label = null
+    }
     Column(
         modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
@@ -347,7 +404,7 @@ private fun ControlsOverlay(
             }
         }
         Spacer(Modifier.height(14.dp))
-        SeekBar(ui.positionS, ui.durationS, barFocus, onSeek)
+        SeekBar(ui.positionS, ui.durationS, barFocus, playFocus, onSeek)
         Spacer(Modifier.height(6.dp))
         Row {
             Text(formatTime(ui.positionS), style = MaterialTheme.typography.bodySmall)
@@ -355,20 +412,58 @@ private fun ControlsOverlay(
             Text("−" + formatTime((ui.durationS - ui.positionS).coerceAtLeast(0.0)), style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onTogglePlay) { Text(if (ui.isPlaying) "Pause" else "Play") }
-            OutlinedButton(onClick = { onSeek(-10_000) }) { Text("−10 s") }
-            OutlinedButton(onClick = { onSeek(10_000) }) { Text("+10 s") }
-            OutlinedButton(onClick = { onMenu(Menu.AUDIO) }, modifier = Modifier.focusRequester(menuButtons.getValue(Menu.AUDIO))) { Text("Audio") }
-            OutlinedButton(onClick = { onMenu(Menu.SUBTITLES) }, modifier = Modifier.focusRequester(menuButtons.getValue(Menu.SUBTITLES))) { Text("Subtitles") }
-            OutlinedButton(onClick = { onMenu(Menu.SIZE) }, modifier = Modifier.focusRequester(menuButtons.getValue(Menu.SIZE))) { Text("Subtitle size") }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (isEpisode) ControlButton(PlayerIcons.Previous, "Previous episode", onFocus, enabled = onPrevious != null) { onPrevious?.invoke() }
+            ControlButton(PlayerIcons.Replay, "Back 10 seconds", onFocus, badge = "10") { onSeek(-10_000) }
+            ControlButton(if (ui.isPlaying) PlayerIcons.Pause else PlayerIcons.Play, if (ui.isPlaying) "Pause" else "Play", onFocus, Modifier.focusRequester(playFocus), big = true) { onTogglePlay() }
+            ControlButton(PlayerIcons.Forward, "Forward 10 seconds", onFocus, badge = "10") { onSeek(10_000) }
+            if (isEpisode) ControlButton(PlayerIcons.Next, "Next episode", onFocus, enabled = onNext != null) { onNext?.invoke() }
+            Spacer(Modifier.weight(1f))
+            ControlButton(PlayerIcons.Audio, "Audio", onFocus, Modifier.focusRequester(menuButtons.getValue(Menu.AUDIO))) { onMenu(Menu.AUDIO) }
+            ControlButton(PlayerIcons.Subtitles, "Subtitles", onFocus, Modifier.focusRequester(menuButtons.getValue(Menu.SUBTITLES))) { onMenu(Menu.SUBTITLES) }
+            ControlButton(PlayerIcons.TextSize, "Subtitle size", onFocus, Modifier.focusRequester(menuButtons.getValue(Menu.SIZE))) { onMenu(Menu.SIZE) }
+        }
+        Text(
+            label.orEmpty(),
+            modifier = Modifier.padding(top = 8.dp).height(20.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = TextDim,
+        )
+    }
+}
+
+/** Round icon-only control. [badge] is small text drawn inside the icon (the "10" of ±10 s). */
+@Composable
+private fun ControlButton(
+    icon: ImageVector,
+    label: String,
+    onFocus: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    big: Boolean = false,
+    badge: String? = null,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    // Play turns into Pause while focused: refresh the name shown under the row.
+    LaunchedEffect(label, focused) { if (focused) onFocus(label, true) }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(if (big) 60.dp else 50.dp).onFocusChanged { focused = it.isFocused; onFocus(label, it.isFocused) },
+    ) {
+        Box(Modifier.size(if (big) 34.dp else 28.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, modifier = Modifier.fillMaxSize())
+            if (badge != null) {
+                Text(badge, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+            }
         }
     }
 }
 
 /** Focusable progress bar: D-pad left/right seeks 10 s. */
 @Composable
-private fun SeekBar(position: Double, duration: Double, focus: FocusRequester, onSeek: (Long) -> Unit) {
+private fun SeekBar(position: Double, duration: Double, focus: FocusRequester, below: FocusRequester, onSeek: (Long) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val fraction = if (duration > 0) (position / duration).toFloat().coerceIn(0f, 1f) else 0f
     Box(
@@ -379,6 +474,8 @@ private fun SeekBar(position: Double, duration: Double, focus: FocusRequester, o
             .background(Color.White.copy(alpha = 0.25f))
             .then(if (focused) Modifier.border(1.dp, Amber, RoundedCornerShape(5.dp)) else Modifier)
             .focusRequester(focus)
+            // Down goes to Play/Pause, not to whichever button is nearest the screen centre.
+            .focusProperties { down = below }
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -465,7 +562,7 @@ private fun <K> numberDuplicates(tracks: List<Pair<K, Pair<String, Boolean>>>): 
     }
 }
 
-private fun languageName(code: String?): String? {
+internal fun languageName(code: String?): String? {
     if (code.isNullOrBlank() || code == "und") return null
     val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
     return name.ifBlank { code }.takeIf { it != code || code.length > 3 } ?: code
@@ -493,23 +590,4 @@ private fun subtitleLabel(s: SubtitleTrack): String {
         if (s.source == "sidecar") "External" else null,
         s.title?.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
-}
-
-@Composable
-private fun NextUpCard(title: String, seconds: Int, onPlayNow: () -> Unit, onCancel: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.BottomEnd) {
-        Column(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xF0121622)).padding(24.dp).width(380.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text("Starts in $seconds s", style = MaterialTheme.typography.bodyMedium, color = TextDim)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onPlayNow, modifier = Modifier.focusRequester(focus)) { Text("Play now") }
-                OutlinedButton(onClick = onCancel) { Text("Cancel") }
-            }
-        }
-    }
-    LaunchedEffect(Unit) { quietly { focus.requestFocus() } }
 }
